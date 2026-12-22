@@ -33,6 +33,7 @@ class StreamingSession:
     provider: STTProvider
     stats: SessionStats = field(default_factory=SessionStats)
     _closed: bool = False
+    _final: Transcript | None = None
 
     def push(self, chunk: bytes) -> Transcript | None:
         """Feed a chunk of audio and optionally get a partial transcript.
@@ -61,10 +62,10 @@ class StreamingSession:
         Returns:
             The final :class:`Transcript`. Closing twice returns the same final result.
         """
-        if self._closed:
-            return self.provider.finalize()
         self._closed = True
-        return self.provider.finalize()
+        if self._final is None:
+            self._final = self.provider.finalize()
+        return self._final
 
     @property
     def closed(self) -> bool:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from speech_to_text_streaming.audio import tone_frame
-from speech_to_text_streaming.providers import FakeSTT
+from speech_to_text_streaming.providers import FakeSTT, Transcript
 from speech_to_text_streaming.session import StreamingSession
 
 
@@ -43,3 +43,20 @@ def test_double_close_is_safe() -> None:
     first = session.close()
     second = session.close()
     assert first.text == second.text
+
+
+class _FlushingProvider(FakeSTT):
+    """Drops its text once finalized, as the whisper and vosk adapters do."""
+
+    def finalize(self) -> Transcript:
+        final = super().finalize()
+        self.reset()
+        return final
+
+
+def test_double_close_keeps_text_when_provider_flushes() -> None:
+    session = StreamingSession(provider=_FlushingProvider(samples_per_word=160))
+    session.push(tone_frame(160))
+    first = session.close()
+    assert first.text
+    assert session.close() == first
